@@ -1,0 +1,105 @@
+const toggleEditBtn = document.getElementById('toggleEditBtn');
+const addMemberBtn = document.getElementById('addMemberBtn');
+const resetBtn = document.getElementById('resetBtn');
+const familyGrid = document.getElementById('familyGrid');
+const familyTitle = document.getElementById('familyTitle');
+const familySubtitle = document.getElementById('familySubtitle');
+
+const STORAGE_KEY = 'family_page_data_v1';
+let isEditing = false;
+
+// Lưu dữ liệu vào localStorage
+function saveData() {
+  const data = {
+    title: familyTitle.innerHTML,
+    subtitle: familySubtitle.innerHTML,
+    gridHTML: familyGrid.innerHTML
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+// Khôi phục dữ liệu đã lưu khi mở trang
+function loadData() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return;
+  const data = JSON.parse(raw);
+  familyTitle.innerHTML = data.title;
+  familySubtitle.innerHTML = data.subtitle;
+  familyGrid.innerHTML = data.gridHTML;
+}
+
+// Bật hoặc tắt trạng thái có thể sửa chữ
+function applyEditState() {
+  document.body.classList.toggle('editing', isEditing);
+  document.querySelectorAll('.editable').forEach(el => {
+    el.contentEditable = isEditing;
+  });
+  toggleEditBtn.textContent = isEditing ? 'Lưu & Thoát chỉnh sửa' : 'Bật chế độ chỉnh sửa';
+}
+
+toggleEditBtn.addEventListener('click', () => {
+  isEditing = !isEditing;
+  applyEditState();
+  if (!isEditing) saveData();
+});
+
+// Thêm thành viên mới
+addMemberBtn.addEventListener('click', () => {
+  const card = document.createElement('article');
+  card.className = 'member-card';
+  card.innerHTML = `
+    <div class="avatar-wrap">
+      <img src="images/avatar-mac-dinh.jpg" alt="Ảnh thành viên" class="avatar" />
+      <label class="change-photo edit-only">
+        Đổi ảnh
+        <input type="file" accept="image/*" class="photo-input" hidden />
+      </label>
+    </div>
+    <h3 class="editable">Thành viên mới</h3>
+    <p class="role editable">Vai trò</p>
+    <p class="bio editable">Nhấp vào đây để viết đôi dòng giới thiệu...</p>
+    <button class="delete-btn edit-only">Xóa</button>
+  `;
+  familyGrid.appendChild(card);
+  applyEditState();
+  saveData();
+});
+
+// Xóa thành viên (ủy quyền sự kiện)
+familyGrid.addEventListener('click', (e) => {
+  if (e.target.classList.contains('delete-btn')) {
+    e.target.closest('.member-card').remove();
+    saveData();
+  }
+});
+
+// Đổi ảnh đại diện từ máy tính
+familyGrid.addEventListener('change', (e) => {
+  if (!e.target.classList.contains('photo-input')) return;
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const card = e.target.closest('.member-card');
+    card.querySelector('.avatar').src = ev.target.result;
+    saveData();
+  };
+  reader.readAsDataURL(file);
+});
+
+// Tự động lưu khi đang gõ chữ
+document.addEventListener('input', (e) => {
+  if (isEditing && e.target.classList.contains('editable')) {
+    saveData();
+  }
+});
+
+// Khôi phục dữ liệu mặc định
+resetBtn.addEventListener('click', () => {
+  localStorage.removeItem(STORAGE_KEY);
+  location.reload();
+});
+
+loadData();
+applyEditState();
